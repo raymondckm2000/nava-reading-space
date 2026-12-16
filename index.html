@@ -11,16 +11,16 @@ input[type=file],input[type=search],select{font-size:16px;max-width:100%;width:1
 .hidden{display:none!important}.smallrow{display:flex;align-items:center;gap:8px}footer{color:#647066;margin-top:30px;font-size:13px}
 </style></head><body>
 <p class="muted">THE ALMANACK OF NAVAL RAVIKANT</p><h1>Reading Space</h1><p>手機閱讀 · 整章複製 · 保存閱讀位置</p>
-<div class="panel"><label for="file">首次使用：匯入你嘅 Naval_Almanack.md</label><input id="file" type="file" accept=".md,.txt,text/markdown,text/plain"><p class="muted">英文原文只會儲存在呢部裝置嘅瀏覽器，唔會上傳到伺服器。Safari 一般只需要匯入一次。</p></div>
+<div class="panel"><strong>✓ 免上載檔案</strong><p class="muted">原文會隨網頁自動載入。手機開啟即可以揀 Chapter 同複製。</p></div>
 <div class="panel">
 <label for="search">搜尋章節</label><input id="search" type="search" placeholder="例如 leverage 或 accountability">
-<label for="chap">選擇 Chapter</label><select id="chap"><option>請先匯入 MD 檔案</option></select>
+<label for="chap">選擇 Chapter</label><select id="chap"><option>正在載入章節…</option></select>
 <div class="actions"><button class="secondary" id="prev" aria-label="上一章">‹</button><button class="grow" id="copy">Copy Chapter</button><button class="secondary" id="next" aria-label="下一章">›</button></div>
 <div class="smallrow"><input id="ids" type="checkbox" checked><label for="ids">保留段落編號（例如 S19-P002）</label></div>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <div id="fallback" class="hidden"><p>如 iPhone 阻止自動複製，請長按下方文字選擇「全選 → 複製」。</p><textarea id="manual" readonly></textarea></div>
 </div>
-<section class="panel"><h2 id="title">閱讀內容</h2><div id="reader">匯入 MD 檔案後，章節會顯示喺呢度。</div></section>
+<section class="panel"><h2 id="title">閱讀內容</h2><div id="reader">正在載入章節…</div></section>
 <footer>私人閱讀工具。網站只包含程式，唔包含書本內容。</footer>
 <script>
 "use strict";
@@ -70,14 +70,6 @@ function filter(){
  chapters=shown;el("chap").replaceChildren(...shown.map((c,i)=>new Option(c.name,String(i))));
  current=Math.max(0,shown.findIndex(c=>c.name===title));render();
 }
-el("file").addEventListener("change",async e=>{
- let f=e.target.files?.[0];if(!f)return;
- let text=await f.text();let parsed=parse(text);
- if(!parsed.length){el("status").textContent="無法識別檔案章節，請選擇原本嘅 Naval_Almanack.md";return}
- allChapters=parsed;
- try{localStorage.setItem("naval-md-content",text)}catch(e){el("status").textContent="空間不足，重新開啟時可能需要再匯入。"}
- el("search").value="";setChapters(parsed);
-});
 el("search").oninput=filter;
 el("chap").onchange=e=>{current=Number(e.target.value);render()};
 el("prev").onclick=()=>{current--;render()};
@@ -92,5 +84,5 @@ el("copy").addEventListener("click",async()=>{
  let ok=false;try{ok=document.execCommand("copy")}catch(e){}
  el("status").textContent=ok?"✓ 已複製整章！":"請在文字框長按「全選 → 複製」";
 });
-try{const saved=localStorage.getItem("naval-md-content");if(saved){allChapters=parse(saved);if(allChapters.length)setChapters(allChapters)}}catch(e){}
+fetch("./Naval_Almanack.md").then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.text()}).then(text=>{allChapters=parse(text);if(!allChapters.length)throw Error("未能識別章節");setChapters(allChapters)}).catch(e=>{el("status").textContent="原文載入失敗："+e.message+"。請重新整理。"});
 </script></body></html>
