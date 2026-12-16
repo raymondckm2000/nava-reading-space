@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f4ee"><title>Naval Reading Space</title>
+<style>
+:root{color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#26352e;background:#f5f4ee}
+*{box-sizing:border-box}body{max-width:740px;margin:0 auto;padding:20px 18px 70px}h1{font:700 clamp(2rem,7vw,3rem) Georgia,serif;margin:8px 0}h2{font:700 1.6rem Georgia,serif}small,.muted{color:#667369}p{line-height:1.55}
+label{display:block;margin:12px 0 6px;font-weight:600}.panel{background:white;padding:17px;border:1px solid #dde1dc;border-radius:18px;margin-top:18px}
+input[type=file],input[type=search],select{font-size:16px;max-width:100%;width:100%;border:1px solid #b4c0b8;border-radius:11px;background:white;color:#26352e;padding:13px}
+.actions{display:flex;gap:8px;align-items:stretch;margin:16px 0}.actions button{min-height:52px}button{touch-action:manipulation;font:600 16px -apple-system,sans-serif;border:0;border-radius:11px;padding:12px 14px;color:white;background:#2b4b3b;cursor:pointer}button.secondary{background:white;color:#2b4b3b;border:1px solid #a6b5aa}button:disabled{opacity:.4}.grow{flex:1}.status{min-height:1.5em;color:#246541;font-weight:600}
+#reader{white-space:pre-wrap;overflow-wrap:anywhere;font:18px/1.8 Georgia,"Times New Roman",serif;color:#222}
+#manual{width:100%;font:17px/1.6 Georgia,serif;border:1px solid #b4c0b8;border-radius:12px;padding:12px;min-height:180px;margin-top:8px}
+.hidden{display:none!important}.smallrow{display:flex;align-items:center;gap:8px}footer{color:#647066;margin-top:30px;font-size:13px}
+</style></head><body>
+<p class="muted">THE ALMANACK OF NAVAL RAVIKANT</p><h1>Reading Space</h1><p>手機閱讀 · 整章複製 · 保存閱讀位置</p>
+<div class="panel"><label for="file">首次使用：匯入你嘅 Naval_Almanack.md</label><input id="file" type="file" accept=".md,.txt,text/markdown,text/plain"><p class="muted">英文原文只會儲存在呢部裝置嘅瀏覽器，唔會上傳到伺服器。Safari 一般只需要匯入一次。</p></div>
+<div class="panel">
+<label for="search">搜尋章節</label><input id="search" type="search" placeholder="例如 leverage 或 accountability">
+<label for="chap">選擇 Chapter</label><select id="chap"><option>請先匯入 MD 檔案</option></select>
+<div class="actions"><button class="secondary" id="prev" aria-label="上一章">‹</button><button class="grow" id="copy">Copy Chapter</button><button class="secondary" id="next" aria-label="下一章">›</button></div>
+<div class="smallrow"><input id="ids" type="checkbox" checked><label for="ids">保留段落編號（例如 S19-P002）</label></div>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<div id="fallback" class="hidden"><p>如 iPhone 阻止自動複製，請長按下方文字選擇「全選 → 複製」。</p><textarea id="manual" readonly></textarea></div>
+</div>
+<section class="panel"><h2 id="title">閱讀內容</h2><div id="reader">匯入 MD 檔案後，章節會顯示喺呢度。</div></section>
+<footer>私人閱讀工具。網站只包含程式，唔包含書本內容。</footer>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+let chapters=[],allChapters=[],current=0;
+function parse(text){
+ const lines=text.replace(/\r\n?/g,"\n").split("\n");
+ const result=[];let chapter=null;
+ for(const line of lines){
+  const match=line.match(/^# (.+)$/);
+  if(match){
+   if(chapter&&chapter.lines.join("").trim())result.push(chapter);
+   chapter={name:match[1].replace(/^\[([^\]]+)\]\([^)]+\)$/,"$1"),lines:[]};
+  }else if(chapter){chapter.lines.push(line)}
+ }
+ if(chapter&&chapter.lines.join("").trim())result.push(chapter);
+ return result.filter(c=>/^S\d+-P\d+/.test(c.lines.join("\n")) || /\*\*S\d+-P\d+\*\*/.test(c.lines.join("\n")));
+}
+function selectedText(c){
+ let t=c.lines.join("\n").replace(/^\*\*(S\d+-P\d+)\*\*[\t ]*$/gm,"$1")
+  .replace(/^\[Illustration:[^\n]*\]\s*$/gm,"").trim();
+ if(!el("ids").checked)t=t.replace(/^S\d+-P\d+\s*$/gm,"").replace(/\n{3,}/g,"\n\n").trim();
+ return c.name+"\n\n"+t;
+}
+function render(){
+ if(!chapters.length)return;
+ current=Math.max(0,Math.min(current,chapters.length-1));
+ el("chap").value=String(current);
+ el("title").textContent=chapters[current].name;
+ el("reader").textContent=selectedText(chapters[current]);
+ el("prev").disabled=current===0;el("next").disabled=current===chapters.length-1;
+ el("fallback").classList.add("hidden");
+ try{localStorage.setItem("naval-last-title",chapters[current].name)}catch(e){}
+}
+function setChapters(items){
+ chapters=items;el("chap").replaceChildren();
+ items.forEach((c,i)=>el("chap").add(new Option(c.name,String(i))));
+ const name=localStorage.getItem("naval-last-title");
+ const n=items.findIndex(c=>c.name===name);current=n<0?Math.max(0,items.findIndex(c=>/Take on Accountability/i.test(c.name))):n;
+ render();el("status").textContent="已載入 "+items.length+" 個含段落嘅章節";
+}
+function filter(){
+ let s=el("search").value.trim().toLowerCase();
+ let title=chapters[current]?.name;
+ let shown=allChapters.filter(c=>c.name.toLowerCase().includes(s));
+ if(!shown.length){el("status").textContent="找不到相關章節";return}
+ chapters=shown;el("chap").replaceChildren(...shown.map((c,i)=>new Option(c.name,String(i))));
+ current=Math.max(0,shown.findIndex(c=>c.name===title));render();
+}
+el("file").addEventListener("change",async e=>{
+ let f=e.target.files?.[0];if(!f)return;
+ let text=await f.text();let parsed=parse(text);
+ if(!parsed.length){el("status").textContent="無法識別檔案章節，請選擇原本嘅 Naval_Almanack.md";return}
+ allChapters=parsed;
+ try{localStorage.setItem("naval-md-content",text)}catch(e){el("status").textContent="空間不足，重新開啟時可能需要再匯入。"}
+ el("search").value="";setChapters(parsed);
+});
+el("search").oninput=filter;
+el("chap").onchange=e=>{current=Number(e.target.value);render()};
+el("prev").onclick=()=>{current--;render()};
+el("next").onclick=()=>{current++;render()};
+el("ids").onchange=render;
+el("copy").addEventListener("click",async()=>{
+ if(!chapters.length)return;
+ const t=selectedText(chapters[current]);
+ try{await navigator.clipboard.writeText(t);el("status").textContent="✓ 已複製整章！";return}catch(e){}
+ const a=el("manual");a.value=t;el("fallback").classList.remove("hidden");
+ a.focus();a.select();a.setSelectionRange(0,a.value.length);
+ let ok=false;try{ok=document.execCommand("copy")}catch(e){}
+ el("status").textContent=ok?"✓ 已複製整章！":"請在文字框長按「全選 → 複製」";
+});
+try{const saved=localStorage.getItem("naval-md-content");if(saved){allChapters=parse(saved);if(allChapters.length)setChapters(allChapters)}}catch(e){}
+</script></body></html>
